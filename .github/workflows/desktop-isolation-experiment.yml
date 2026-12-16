@@ -1,0 +1,41 @@
+name: Desktop isolation experiment (Ubuntu 24.04)
+
+on:
+  push:
+    branches: [ci/desktop-isolation-ubuntu-24.04]
+
+permissions:
+  contents: read
+
+jobs:
+  live-desktops:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    defaults:
+      run:
+        working-directory: computer-use-demo
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Confirm host and build desktop image
+        run: |
+          . /etc/os-release
+          test "$ID" = ubuntu && test "$VERSION_ID" = 24.04 || exit 1
+          printf 'Host: %s\n' "$PRETTY_NAME"
+          docker version
+          docker build --tag computer-use-demo:ubuntu-experiment .
+      - name: Run launcher, gateway, and two-desktop tests
+        env:
+          COMPUTER_USE_SESSION_IMAGE: computer-use-demo:ubuntu-experiment
+        run: |
+          python -m pip install pytest==8.3.3 pytest-asyncio==0.23.6
+          python -m pytest -ra -v tests/sessions_test.py tests/session_gateway_test.py tests/sessions_live_test.py
+      - name: Run combined page tests
+        run: node --test tests/session_page_test.mjs
